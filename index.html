@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hailstone numbers</title>
+<meta name="description" content="Drop a number and watch it fall. An interactive field notebook for the 3n+1 problem (the Collatz conjecture) for curious students.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FFFFFF;
+  --field:#F2F6FA;
+  --grid:#DCE6F0;
+  --grid-major:#C9D8E6;
+  --ink:#1B2A41;
+  --pencil:#5B6B7F;
+  --rule:#E07A7A;
+  --climb:#D4820A;
+  --climb-soft:#FBEFD9;
+  --drop:#2F7FC1;
+  --drop-soft:#E1EEF8;
+  --landed:#2E8B57;
+  --landed-soft:#E0F2E8;
+  --focus:#D4820A;
+  --radius:6px;
+  --measure:68ch;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;
+  font-family:"Atkinson Hyperlegible",system-ui,sans-serif;
+  font-size:17px;line-height:1.55;color:var(--ink);
+  background-color:var(--field);
+  background-image:
+    linear-gradient(var(--grid-major) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px;
+  background-position:-1px -1px;
+}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif;font-weight:600;line-height:1.15;margin:0 0 .4em;letter-spacing:-.01em}
+h1{font-size:clamp(2.4rem,6vw,4.2rem);font-weight:700}
+h2{font-size:clamp(1.6rem,3.2vw,2.2rem)}
+h3{font-size:1.25rem}
+p{margin:0 0 1em;max-width:var(--measure)}
+a{color:var(--drop)}
+code,.num{font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* top bar */
+.topbar{
+  position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--grid-major);
+}
+.topbar-inner{max-width:1080px;margin:0 auto;padding:.55rem 1.25rem;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap}
+.brand{font-family:"Fraunces",serif;font-weight:700;font-size:1.15rem;text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:.5rem}
+.brand svg{width:22px;height:22px}
+.topnav{display:flex;gap:.25rem 1.1rem;flex-wrap:wrap;margin-left:auto}
+.topnav a{color:var(--pencil);text-decoration:none;font-size:.95rem;padding:.25rem 0;border-bottom:2px solid transparent}
+.topnav a:hover,.topnav a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--climb)}
+
+/* layout */
+main{max-width:1080px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+.page{
+  position:relative;background:var(--paper);border:1px solid var(--grid-major);border-radius:3px;
+  padding:2rem 2rem 2rem 4.25rem;margin:0 0 2rem;box-shadow:0 1px 0 var(--grid-major);
+}
+.page::before{content:"";position:absolute;top:0;bottom:0;left:3rem;width:1px;background:var(--rule)}
+.page > *{position:relative}
+.hero{padding-top:2.5rem}
+.hero .lede{font-size:1.2rem;color:var(--pencil);max-width:52ch}
+.hero h1 .stone{display:inline-block;transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){
+  .hero h1 .stone{animation:bob 2.8s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}35%{transform:translateY(-.14em)}60%{transform:translateY(.04em)}}
+}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;margin:1.25rem 0 1rem}
+.field{display:flex;flex-direction:column;gap:.3rem}
+.field label{font-size:.92rem;color:var(--pencil)}
+input[type=text],input[type=number],select{
+  padding:.55rem .7rem;border:1.5px solid var(--grid-major);border-radius:var(--radius);background:#fff;min-width:0;
+}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--ink);outline-offset:0}
+input.big{font-family:"Fraunces",serif;font-size:1.9rem;font-weight:600;padding:.35rem .7rem;width:min(100%,16ch)}
+.btn{
+  padding:.6rem 1.05rem;border-radius:var(--radius);border:1.5px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;
+  font-weight:700;line-height:1.2;
+}
+.btn:hover{background:#2A3C58;border-color:#2A3C58}
+.btn.secondary{background:#fff;color:var(--ink)}
+.btn.secondary:hover{background:var(--field)}
+.btn.small{padding:.4rem .75rem;font-size:.92rem;font-weight:400}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.25rem 0 1rem}
+.chip{border:1px solid var(--grid-major);background:#fff;border-radius:999px;padding:.25rem .8rem;cursor:pointer;font-size:.92rem}
+.chip:hover{border-color:var(--ink)}
+.error{color:#B3261E;margin:.25rem 0 .75rem;min-height:1.4em}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin:1rem 0}
+.stat{border:1px solid var(--grid-major);border-radius:var(--radius);padding:.7rem .9rem;background:#fff}
+.stat .label{font-size:.9rem;color:var(--pencil)}
+.stat .value{font-family:"Fraunces",serif;font-size:1.7rem;font-weight:600;line-height:1.1;word-break:break-all}
+.stat .sub{font-size:.85rem;color:var(--pencil)}
+.stat.climb{border-left:4px solid var(--climb)}
+.stat.drop{border-left:4px solid var(--drop)}
+.stat.landed{border-left:4px solid var(--landed)}
+
+/* chart */
+.chart-wrap{position:relative;border:1px solid var(--grid-major);border-radius:var(--radius);background:#fff;padding:.5rem .5rem .25rem}
+.chart-head{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem;padding:.25rem .5rem .5rem}
+.chart-head .legend{display:flex;gap:1rem;font-size:.9rem;color:var(--pencil)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:.35rem;vertical-align:middle}
+.seg{display:inline-flex;border:1.5px solid var(--grid-major);border-radius:var(--radius);overflow:hidden;margin-left:auto}
+.seg button{border:0;background:#fff;padding:.3rem .7rem;cursor:pointer;font-size:.9rem}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+svg.chart{width:100%;height:auto;display:block}
+.chart .gridline{stroke:var(--grid);stroke-width:1}
+.chart .axis{stroke:var(--grid-major);stroke-width:1}
+.chart .ticktext{fill:var(--pencil);font-size:11px;font-family:"Atkinson Hyperlegible",sans-serif}
+.chart.compact .ticktext{font-size:19px}
+.chart .path{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.chart .pt{stroke:#fff;stroke-width:1.5}
+.chart .pt.climb{fill:var(--climb)}
+.chart .pt.drop{fill:var(--drop)}
+.chart .stone{fill:#fff;stroke:var(--ink);stroke-width:2}
+.chart .stone-g{transition:transform .25s ease-out}
+@media (prefers-reduced-motion:reduce){.chart .stone-g{transition:none}}
+.chart .crosshair{stroke:var(--pencil);stroke-dasharray:3 3;stroke-width:1}
+.tooltip{
+  position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:.85rem;padding:.35rem .55rem;border-radius:4px;
+  white-space:nowrap;transform:translate(-50%,-120%);display:none;z-index:5
+}
+.narration{min-height:2.2em;margin:.75rem 0 .25rem;font-size:1.05rem}
+.narration b.climb{color:var(--climb)} .narration b.drop{color:var(--drop)} .narration b.landed{color:var(--landed)}
+
+/* sequence list */
+.seq{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 0;padding:0;list-style:none;max-height:260px;overflow:auto;border:1px solid var(--grid-major);border-radius:var(--radius);padding:.6rem;background:#fff}
+.seq li{padding:.1rem .5rem;border-radius:4px;border-left:3px solid var(--grid-major);background:var(--field);font-size:.95rem;max-width:100%;overflow-wrap:anywhere}
+.seq li.climb{border-left-color:var(--climb);background:var(--climb-soft)}
+.seq li.drop{border-left-color:var(--drop);background:var(--drop-soft)}
+.seq li.start{border-left-color:var(--ink);background:#fff;font-weight:700}
+.seq li.end{border-left-color:var(--landed);background:var(--landed-soft);font-weight:700}
+.seq li.hidden{display:none}
+.row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.75rem 0}
+.key{margin:.6rem 0 0;color:var(--pencil);font-size:.92rem;max-width:none}
+.key .sw{display:inline-block;padding:0 .4rem;border-radius:4px;border-left:3px solid var(--grid-major);background:var(--field);color:var(--ink)}
+.key .sw.climb{border-left-color:var(--climb);background:var(--climb-soft)}
+.key .sw.drop{border-left-color:var(--drop);background:var(--drop-soft)}
+.key .sw.start{border-left-color:var(--ink);background:#fff;font-weight:700}
+.key .sw.end{border-left-color:var(--landed);background:var(--landed-soft);font-weight:700}
+.speed{display:flex;align-items:center;gap:.5rem;font-size:.92rem;color:var(--pencil)}
+.toast{font-size:.9rem;color:var(--landed);min-width:6ch}
+
+/* race */
+.race-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;margin-top:1rem}
+.racer{border:1px solid var(--grid-major);border-radius:var(--radius);padding:1rem;background:#fff}
+.racer.winner{border-color:var(--landed);box-shadow:0 0 0 3px var(--landed-soft)}
+.race-grid{margin-top:.5rem}
+#race input.big{width:12ch}
+.racer .now{font-family:"Fraunces",serif;font-size:2rem;font-weight:600;min-height:1.2em;overflow-wrap:anywhere;line-height:1.1}
+.racer .now.empty{font-family:"Atkinson Hyperlegible",sans-serif;font-size:1rem;font-weight:400;color:var(--pencil)}
+.racer .meta{color:var(--pencil);font-size:.95rem;min-height:1.5em}
+.badge{display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.85rem;font-weight:700;background:var(--landed-soft);color:var(--landed)}
+
+/* records */
+.progress{height:8px;background:var(--field);border-radius:999px;overflow:hidden;border:1px solid var(--grid-major);margin:.5rem 0}
+.progress > div{height:100%;background:var(--drop);width:0;transition:width .15s linear}
+table{border-collapse:collapse;width:100%;font-size:.95rem;background:#fff}
+th,td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid var(--grid-major);vertical-align:top}
+th{font-weight:700;color:var(--pencil);font-size:.88rem}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td button.link{border:0;background:none;padding:0;color:var(--drop);text-decoration:underline;cursor:pointer;font-variant-numeric:tabular-nums}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.25rem;margin-top:1rem}
+.tables > div{max-height:420px;overflow:auto;border:1px solid var(--grid-major);border-radius:var(--radius)}
+.tables h3{position:sticky;top:0;background:#fff;margin:0;padding:.6rem .6rem .4rem;font-size:1.05rem;border-bottom:1px solid var(--grid-major)}
+
+/* rule editor */
+.rule-line{font-family:"Fraunces",serif;font-size:1.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;margin:.5rem 0 1rem}
+.rule-line select{font-family:"Fraunces",serif;font-size:1.3rem;font-weight:600;padding:.2rem .4rem}
+.verdict{padding:.8rem 1rem;border-radius:var(--radius);margin:.75rem 0;border:1px solid var(--grid-major);background:var(--field)}
+.verdict.landed{background:var(--landed-soft);border-color:var(--landed)}
+.verdict.loop{background:var(--climb-soft);border-color:var(--climb)}
+.verdict.capped{background:var(--drop-soft);border-color:var(--drop)}
+
+/* notes */
+.notes h3{margin-top:1.6em}
+.def{border-left:3px solid var(--ink);padding:.4rem 1rem;margin:1rem 0 1.25rem;max-width:var(--measure);background:var(--field)}
+.def p{margin:.25em 0}
+.math{font-family:"Fraunces",serif;font-size:1.15rem}
+var{font-style:italic;font-family:"Fraunces",serif}
+ol.try{max-width:var(--measure);padding-left:1.3rem}
+ol.try li{margin-bottom:.6em}
+details{max-width:var(--measure);margin:.4rem 0}
+summary{cursor:pointer;color:var(--drop)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;margin:1rem 0 1.5rem}
+.fact{border:1px solid var(--grid-major);border-radius:var(--radius);padding:.8rem .9rem;background:#fff}
+.fact b{font-family:"Fraunces",serif;font-size:1.25rem;font-weight:600;display:block;margin-bottom:.2rem}
+footer{max-width:1080px;margin:0 auto;padding:0 1.25rem 3rem;color:var(--pencil);font-size:.9rem}
+footer p{max-width:none}
+
+@media (max-width:640px){
+  .page{padding:1.4rem 1rem 1.4rem 2.6rem}
+  .page::before{left:1.8rem}
+  .topbar-inner{gap:.75rem}
+  .topnav{margin-left:0;gap:.25rem .85rem}
+  input.big{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top" aria-label="Hailstone numbers, back to top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#1B2A41" stroke-width="2"/><path d="M8 13.5 11 9l2 5 3-6" fill="none" stroke="#D4820A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Hailstone numbers
+    </a>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#drop">Drop a number</a>
+      <a href="#race">Race</a>
+      <a href="#records">Record holders</a>
+      <a href="#rule">Change the rule</a>
+      <a href="#notes">Field notes</a>
+    </nav>
+  </div>
+</div>
+
+<main id="top">
+
+<!-- ============ DROP A NUMBER ============ -->
+<section class="page hero" id="drop" aria-labelledby="drop-h">
+  <h1 id="drop-h">Pick a number. Watch it f<span class="stone">a</span>ll.</h1>
+  <p class="lede">Here is the whole rule. If the number is even, cut it in half. If it is odd, triple it and add one. Keep going. Every number anyone has ever tried eventually crashes down to 1, but nobody has been able to prove that they all must. This notebook lets you investigate for yourself.</p>
+
+  <form id="drop-form" class="controls" autocomplete="off">
+    <div class="field">
+      <label for="n-input">Starting number: any whole number up to 3,000 digits (powers like 2^100 work too)</label>
+      <input class="big num" type="text" id="n-input" inputmode="numeric" value="27" spellcheck="false">
+    </div>
+    <button class="btn" type="submit">Drop it</button>
+    <button class="btn secondary" type="button" id="watch-btn">Watch it fall, step by step</button>
+    <button class="btn secondary" type="button" id="random-btn">Random number</button>
+  </form>
+  <div class="error" id="n-error" role="alert"></div>
+
+  <div class="chart-wrap">
+    <div class="chart-head">
+      <div class="legend" aria-hidden="true"><span><i style="background:var(--climb)"></i>Climb (3n+1)</span><span><i style="background:var(--drop)"></i>Drop (n÷2)</span></div>
+      <div class="seg" role="group" aria-label="Vertical scale">
+        <button type="button" data-scale="linear" aria-pressed="true">Linear scale</button>
+        <button type="button" data-scale="log" aria-pressed="false">Log scale</button>
+      </div>
+    </div>
+    <div id="main-chart"></div>
+  </div>
+
+  <p class="narration" id="narration" aria-live="polite"></p>
+  <div class="row">
+    <button class="btn small secondary" type="button" id="pause-btn" disabled>Pause</button>
+    <button class="btn small secondary" type="button" id="skip-btn" disabled>Skip to the end</button>
+    <label class="speed">Speed <input type="range" id="speed" min="1" max="100" value="55" aria-label="Animation speed"></label>
+    <button class="btn small secondary" type="button" id="copy-seq">Copy the sequence</button>
+    <button class="btn small secondary" type="button" id="copy-link">Copy a link to this number</button>
+    <span class="toast" id="toast" aria-live="polite"></span>
+  </div>
+
+  <div class="stats" id="stats" aria-live="polite">
+    <div class="stat"><div class="label">Flight time</div><div class="value num" id="s-steps">–</div><div class="sub">steps until it reaches 1</div></div>
+    <div class="stat"><div class="label">Highest altitude</div><div class="value num" id="s-peak">–</div><div class="sub" id="s-peak-sub">the biggest number it visits</div></div>
+    <div class="stat climb"><div class="label">Climbs (odd steps, 3n+1)</div><div class="value num" id="s-climbs">–</div></div>
+    <div class="stat drop"><div class="label">Drops (even steps, n÷2)</div><div class="value num" id="s-drops">–</div></div>
+  </div>
+
+  <h3 style="margin-top:1.25rem">The sequence</h3>
+  <ol class="seq" id="seq" aria-label="Hailstone sequence"></ol>
+  <p id="seq-more" style="margin-top:.5rem;color:var(--pencil);font-size:.92rem"></p>
+  <p class="key">Each number is colored by the step that made it. <span class="sw climb">Amber</span> means the number before it was odd, so this one is 3n+1 (a climb). <span class="sw drop">Blue</span> means the number before it was even, so this one is n÷2 (a drop). The <span class="sw start">starting number</span> has no step before it, and <span class="sw end">1</span> is the landing.</p>
+</section>
+
+<!-- ============ RACE ============ -->
+<section class="page" id="race" aria-labelledby="race-h">
+  <h2 id="race-h">Race two numbers</h2>
+  <p>Pick two numbers and what counts as winning. A bigger starting number does not mean a longer flight or a higher climb. Before you press Go, make a prediction, then see whether you were right.</p>
+  <form id="race-form" class="controls" autocomplete="off">
+    <div class="field"><label for="race-a">Lane 1</label><input class="big num" type="text" id="race-a" value="" placeholder="?" inputmode="numeric"></div>
+    <div class="field"><label for="race-b">Lane 2</label><input class="big num" type="text" id="race-b" value="" placeholder="?" inputmode="numeric"></div>
+    <div class="field"><label for="race-crit">Who wins?</label>
+      <select id="race-crit">
+        <option value="first">Lands on 1 first (fewest steps)</option>
+        <option value="longest">Longest flight (most steps)</option>
+        <option value="peak">Highest altitude</option>
+        <option value="climbs">Most climbs</option>
+        <option value="drops">Most drops</option>
+        <option value="droprun">Longest run of drops in a row</option>
+        <option value="leap">Biggest leap (highest altitude compared to start)</option>
+      </select>
+    </div>
+    <button class="btn" type="submit" id="race-go">Go</button>
+    <button class="btn secondary" type="button" id="race-skip" disabled>Skip to the end</button>
+    <button class="btn secondary" type="button" id="race-reset">Reset</button>
+  </form>
+  <div class="error" id="race-error" role="alert"></div>
+  <div class="race-grid">
+    <div class="racer" id="racer-a">
+      <div class="meta">Lane 1</div>
+      <div class="now num empty">Pick a number for lane 1</div>
+      <div class="meta" data-role="status"></div>
+      <div data-role="chart"></div>
+    </div>
+    <div class="racer" id="racer-b">
+      <div class="meta">Lane 2</div>
+      <div class="now num empty">Pick a number for lane 2</div>
+      <div class="meta" data-role="status"></div>
+      <div data-role="chart"></div>
+    </div>
+  </div>
+  <p style="margin-top:1rem;color:var(--pencil)">Good matchups to try: 97 against 100. 1 000 against 1 001. 54 against 55. 27 against 1 000, which ends in a surprise. For highest altitude, try 27 against 255.</p>
+</section>
+
+<!-- ============ RECORDS ============ -->
+<section class="page" id="records" aria-labelledby="records-h">
+  <h2 id="records-h">Record holders</h2>
+  <p>Scan every starting number from 1 up to a limit you choose and keep track of the record breakers: numbers whose flight is longer than any smaller number's, and numbers that climb higher than any smaller number did. The scan runs on your own device, so a big limit takes a few seconds.</p>
+  <form id="rec-form" class="controls" autocomplete="off">
+    <div class="field"><label for="rec-n">Scan every number from 1 up to</label>
+      <select id="rec-n">
+        <option value="100">100</option>
+        <option value="1000">1 000</option>
+        <option value="10000">10 000</option>
+        <option value="100000" selected>100 000</option>
+        <option value="1000000">1 million</option>
+        <option value="10000000">10 million (takes a while)</option>
+      </select>
+    </div>
+    <button class="btn" type="submit" id="rec-go">Scan</button>
+    <button class="btn secondary" type="button" id="rec-stop" disabled>Stop</button>
+  </form>
+  <div class="progress" aria-hidden="true"><div id="rec-bar"></div></div>
+  <p id="rec-status" aria-live="polite" style="color:var(--pencil)">No scan yet.</p>
+  <div class="tables">
+    <div><h3>Longest flights</h3><table id="rec-steps"><thead><tr><th class="num">Start</th><th class="num">Flight time</th><th class="num">Highest altitude</th></tr></thead><tbody></tbody></table></div>
+    <div><h3>Highest climbs</h3><table id="rec-peaks"><thead><tr><th class="num">Start</th><th class="num">Highest altitude</th><th class="num">Flight time</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <p style="margin-top:1rem;color:var(--pencil)">Click any starting number to drop it in the explorer above.</p>
+</section>
+
+<!-- ============ CHANGE THE RULE ============ -->
+<section class="page" id="rule" aria-labelledby="rule-h">
+  <h2 id="rule-h">Change the rule</h2>
+  <p>Why 3n+1? What happens if the odd rule is 3n−1, or 5n+1, or just n+1? Mathematicians ask this too. Some rules send every number to 1, some trap numbers in loops that never reach 1, and some seem to fly off toward infinity. Edit the rule and find out which is which.</p>
+  <div class="rule-line" role="group" aria-label="Rule editor">
+    <span>If <var>n</var> is odd:</span>
+    <select id="rule-a" aria-label="Multiplier"><option>1</option><option selected>3</option><option>5</option><option>7</option></select>
+    <span>× <var>n</var></span>
+    <select id="rule-b" aria-label="Added amount"><option value="1">+ 1</option><option value="-1">− 1</option><option value="3">+ 3</option><option value="5">+ 5</option></select>
+    <span style="color:var(--pencil);font-size:1rem">If <var>n</var> is even, still divide by 2.</span>
+  </div>
+  <div class="chips" aria-label="Preset rules">
+    <button class="chip" type="button" data-rule="3,1">3n+1 (the original)</button>
+    <button class="chip" type="button" data-rule="3,-1">3n−1</button>
+    <button class="chip" type="button" data-rule="5,1">5n+1</button>
+    <button class="chip" type="button" data-rule="1,1">n+1</button>
+    <button class="chip" type="button" data-rule="7,1">7n+1</button>
+  </div>
+  <form id="rule-form" class="controls" autocomplete="off">
+    <div class="field"><label for="rule-n">Starting number</label><input class="big num" type="text" id="rule-n" value="7" inputmode="numeric"></div>
+    <button class="btn" type="submit">Run this rule</button>
+  </form>
+  <div class="error" id="rule-error" role="alert"></div>
+  <div class="verdict" id="rule-verdict">Pick a rule and a number.</div>
+  <div id="rule-output" hidden>
+    <div class="chart-wrap"><div id="rule-chart"></div></div>
+    <h3 style="margin-top:1.25rem">The sequence</h3>
+    <ol class="seq" id="rule-seq" aria-label="Sequence under the edited rule"></ol>
+  </div>
+  <p style="margin-top:1rem;color:var(--pencil)">Things to try: 5 under 3n−1. 7 under 5n+1. Any number under n+1. A number under 3n−1 that is not 5, 7, 10, 14, 17 or 20.</p>
+</section>
+
+<!-- ============ FIELD NOTES ============ -->
+<section class="page notes" id="notes" aria-labelledby="notes-h">
+  <h2 id="notes-h">Field notes</h2>
+  <p>A little background for when you want to know what you are looking at, and some questions to investigate.</p>
+
+  <h3>The rule, stated carefully</h3>
+  <div class="def">
+    <p>Start with any positive whole number <var>n</var>.</p>
+    <p class="math">If <var>n</var> is even, the next number is <var>n</var> ÷ 2.</p>
+    <p class="math">If <var>n</var> is odd, the next number is 3<var>n</var> + 1.</p>
+    <p>Repeat. The list of numbers you get is the <b>hailstone sequence</b> of <var>n</var>. Its <b>flight time</b> is how many steps it takes to reach 1. (Mathematicians call it the <i>total stopping time</i>.)</p>
+  </div>
+  <p>The sequence of 6 is 6, 3, 10, 5, 16, 8, 4, 2, 1: a flight time of 8. Once you reach 1 the rule would give 4, 2, 1, 4, 2, 1 forever, so we stop there.</p>
+
+  <h3>The conjecture</h3>
+  <div class="def">
+    <p><b>Collatz conjecture.</b> For every positive whole number <var>n</var>, the hailstone sequence of <var>n</var> eventually reaches 1.</p>
+  </div>
+  <p>A <i>conjecture</i> is a statement that mathematicians believe is true but have not proved. This one was posed by the German mathematician Lothar Collatz in 1937 and is still open. It has other names: the 3n+1 problem, the Syracuse problem, Ulam's problem, and the hailstone problem, because the numbers tumble up and down like hailstones in a storm cloud before they finally fall.</p>
+
+  <h3>What is known</h3>
+  <div class="facts">
+    <div class="fact"><b>Checked up to 2<sup>71</sup></b>Computers have verified the conjecture for every starting number up to about 2.36 × 10<sup>21</sup>, a 22-digit number. That is evidence, not proof: a single exception higher up would make the conjecture false.</div>
+    <div class="fact"><b>Only one known loop</b>Under the 3n+1 rule, the only cycle anyone has ever found is 4, 2, 1. Any counterexample would have to either grow forever or fall into a brand new loop, and that loop would have to be enormous.</div>
+    <div class="fact"><b>"Almost all" numbers behave</b>In 2019 the mathematician Terence Tao proved that almost every starting number eventually drops to a value far below where it started. This is the strongest result so far, and it is still not the whole conjecture.</div>
+    <div class="fact"><b>It is considered very hard</b>Paul Erdős, one of the great mathematicians of the 20th century, is reported to have said of this problem that mathematics may not be ready for it.</div>
+  </div>
+
+  <h3>Why can't a computer just settle it?</h3>
+  <p>A computer can check numbers one at a time, but there are infinitely many positive whole numbers, so checking can never finish. A proof has to explain why <i>every</i> number must come down, without visiting each one. Nobody has found that explanation yet. On the other hand, a computer could <i>disprove</i> the conjecture by finding one number that never reaches 1, and so far it has not.</p>
+
+  <h3>Things to investigate</h3>
+  <ol class="try">
+    <li>Which numbers have a flight time of exactly 0? Of 1? Of 2? Can you describe the numbers whose entire flight is drops, with no climbs at all?</li>
+    <li>Find the number below 100 with the longest flight. Is it 27? Use the record holders scan to check.</li>
+    <li>Race 12 against 13, then 28 against 29, then 98 against 99. What do you notice about neighbors? Can you find a pair of neighbors with very different flight times?</li>
+    <li>Look at the sequence of 27 on the log scale. The ups and downs look jagged, but what is the overall trend? Why might a drop (halving) be stronger on average than a climb (tripling plus one)?</li>
+    <li>A climb is always followed by a drop. Why? What does that tell you about the biggest possible fraction of steps that can be climbs?</li>
+    <li>Under the rule 3n−1, start at 5. Then start at 17. Then look for a third loop. Under 5n+1, start at 7 and watch what happens. Why might 5n+1 behave so differently from 3n+1?</li>
+    <li>Pick a number, find its flight time, then double it. What happened to the flight time? Explain why that will always happen.</li>
+    <li>Find two different starting numbers whose sequences merge into the same number. Then find a number that three different starting numbers all pass through.</li>
+  </ol>
+
+  <details><summary>Where to read more</summary>
+    <p style="margin-top:.6rem">The Wikipedia article on the Collatz conjecture is a good next step and links to the research papers, including the 2<sup>71</sup> verification by David Barina (2025) and Terence Tao's 2019 paper. Search for "Collatz conjecture" to find them.</p>
+  </details>
+</section>
+
+</main>
+<footer>
+  <p>Made for curious students. Everything on this page runs in your browser; no numbers are sent anywhere. Share a specific number with a link like <code>#n-27</code> at the end of the address.</p>
+</footer>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- number parsing & formatting ---------- */
+const MAX_DIGITS = 3000;
+function parseStart(text) {
+  let s = String(text).replace(/[\s,_]/g, '').toLowerCase();
+  if (!s) return { error: 'Type a starting number.' };
+  let m;
+  if ((m = s.match(/^(\d+)\^(\d+)$/))) {
+    const base = BigInt(m[1]), exp = Number(m[2]);
+    if (exp > 20000) return { error: 'That exponent is too big for this page.' };
+    const v = base ** BigInt(exp);
+    if (v.toString().length > MAX_DIGITS) return { error: `Please keep it under ${MAX_DIGITS} digits.` };
+    return { value: v };
+  }
+  if ((m = s.match(/^(\d+)e(\d+)$/))) {
+    const v = BigInt(m[1]) * 10n ** BigInt(m[2]);
+    if (v.toString().length > MAX_DIGITS) return { error: `Please keep it under ${MAX_DIGITS} digits.` };
+    return { value: v };
+  }
+  if (!/^\d+$/.test(s)) return { error: 'Use a positive whole number, or a power like 2^100.' };
+  if (s.length > MAX_DIGITS) return { error: `Please keep it under ${MAX_DIGITS} digits.` };
+  const v = BigInt(s);
+  if (v < 1n) return { error: 'The number has to be at least 1.' };
+  return { value: v };
+}
+function fmt(v) {
+  const s = v.toString();
+  if (s.length <= 24) return BigInt(v).toLocaleString('en-US');
+  return s;
+}
+function fmtShort(v) {
+  const s = v.toString();
+  if (s.length <= 15) return BigInt(v).toLocaleString('en-US');
+  const mant = s[0] + '.' + s.slice(1, 4);
+  return `${mant} × 10^${s.length - 1}`;
+}
+function log10Big(v) {
+  const s = v.toString();
+  if (s.length <= 15) return Math.log10(Number(s));
+  return (s.length - 15) + Math.log10(Number(s.slice(0, 15)));
+}
+function toNum(v) { const n = Number(v); return Number.isFinite(n) ? n : null; }
+
+/* ---------- the hailstone computation ---------- */
+function hailstone(start, rule = { a: 3n, b: 1n }, opts = {}) {
+  const maxSteps = opts.maxSteps ?? 500000;
+  const detectLoop = !!opts.detectLoop;
+  const seq = [start], kinds = ['start'];
+  const seen = detectLoop ? new Map([[start.toString(), 0]]) : null;
+  let x = start, climbs = 0, drops = 0, peak = start, status = 'flying', loopStart = -1, dropRun = 0, maxDropRun = 0;
+  while (x !== 1n) {
+    if (seq.length - 1 >= maxSteps) { status = 'capped'; break; }
+    if (x % 2n === 0n) { x = x / 2n; drops++; kinds.push('drop'); dropRun++; if (dropRun > maxDropRun) maxDropRun = dropRun; }
+    else { x = rule.a * x + rule.b; climbs++; kinds.push('climb'); dropRun = 0; }
+    seq.push(x);
+    if (x <= 0n) { status = 'zero'; break; }
+    if (x > peak) peak = x;
+    if (seen) {
+      const k = x.toString();
+      if (seen.has(k)) { status = 'loop'; loopStart = seen.get(k); break; }
+      seen.set(k, seq.length - 1);
+    }
+  }
+  if (x === 1n) status = 'landed';
+  return { start, seq, kinds, steps: seq.length - 1, climbs, drops, peak, status, loopStart, rule, maxDropRun };
+}
+
+/* ---------- chart ---------- */
+class Chart {
+  constructor(container, { height = 300, compact = false, auto = false } = {}) {
+    this.container = container; this.height = height; this.compact = compact; this.auto = auto;
+    this.scale = 'linear'; this.result = null; this.progress = Infinity;
+    container.style.position = 'relative';
+    this.tip = document.createElement('div'); this.tip.className = 'tooltip'; container.appendChild(this.tip);
+  }
+  setScale(s) { this.scale = s; this.render(); }
+  setResult(r) { this.result = r; this.progress = Infinity; this.render(); }
+  setProgress(k) { this.progress = k; this.updateStone(); }
+  layout() {
+    const W = 800, H = this.height, m = { t: 14, r: 16, b: this.compact ? 34 : 34, l: this.compact ? 84 : 70 };
+    return { W, H, m, iw: W - m.l - m.r, ih: H - m.t - m.b };
+  }
+  yValue(v) {
+    if (this.scale === 'log') return log10Big(v);
+    const n = toNum(v); return n === null ? NaN : n;
+  }
+  render() {
+    const r = this.result;
+    const { W, H, m, iw, ih } = this.layout();
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const old = this.container.querySelector('svg'); if (old) old.remove();
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'chart' + (this.compact ? ' compact' : ''));
+    svg.setAttribute('role', 'img');
+    this.container.insertBefore(svg, this.tip);
+    this.svg = svg;
+    if (!r) { svg.setAttribute('aria-label', 'Empty chart'); return; }
+    const n = r.seq.length;
+    let useLog = this.scale === 'log';
+    // force log if values overflow doubles
+    const maxN = toNum(r.peak);
+    if (!useLog && (maxN === null || (this.auto && maxN > 1e6))) useLog = true;
+    this.effScale = useLog ? 'log' : 'linear';
+    const ys = r.seq.map(v => useLog ? log10Big(v) : Number(v));
+    const yMin = useLog ? 0 : 1;
+    let yMax = Math.max(...ys, useLog ? 1 : 10);
+    if (useLog) yMax = Math.ceil(yMax);
+    const x = i => m.l + (n === 1 ? iw / 2 : i / (n - 1) * iw);
+    const y = v => m.t + ih - (v - yMin) / (yMax - yMin) * ih;
+    this.xf = x; this.yf = y; this.ys = ys;
+    const g = (cls) => { const e = document.createElementNS(svgNS, 'g'); if (cls) e.setAttribute('class', cls); svg.appendChild(e); return e; };
+    const line = (parent, x1, y1, x2, y2, cls) => { const l = document.createElementNS(svgNS, 'line'); l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2); l.setAttribute('class', cls); parent.appendChild(l); return l; };
+    const text = (parent, tx, ty, str, anchor = 'middle') => { const t = document.createElementNS(svgNS, 'text'); t.setAttribute('x', tx); t.setAttribute('y', ty); t.setAttribute('text-anchor', anchor); t.setAttribute('class', 'ticktext'); t.textContent = str; parent.appendChild(t); return t; };
+    // y grid & ticks
+    const grid = g('grid');
+    const yticks = useLog ? Array.from({ length: yMax + 1 }, (_, i) => i).filter(i => yMax <= 8 || i % Math.ceil(yMax / 8) === 0) : [1, ...niceTicks(1, yMax, this.compact ? 3 : 5).filter(t => t - 1 > (yMax - 1) * 0.06)];
+    yticks.forEach(t => {
+      line(grid, m.l, y(t), W - m.r, y(t), 'gridline');
+      text(grid, m.l - 8, y(t) + 4, useLog ? (t <= 6 ? (10 ** t).toLocaleString('en-US') : `10^${t}`) : compactNum(t), 'end');
+    });
+    // x axis
+    const ax = g('axis-g');
+    line(ax, m.l, m.t + ih, W - m.r, m.t + ih, 'axis');
+    const xticks = niceTicks(0, n - 1, this.compact ? 4 : 8);
+    xticks.forEach(t => { if (t <= n - 1) text(ax, x(t), m.t + ih + (this.compact ? 24 : 16), String(t)); });
+    if (!this.compact) text(ax, m.l + iw / 2, H - 4, 'step');
+    // path
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('class', 'path');
+    path.setAttribute('d', ys.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(''));
+    svg.appendChild(path);
+    this.path = path;
+    // points (only if not too many)
+    const pts = g('pts');
+    if (n <= 400) {
+      for (let i = 1; i < n; i++) {
+        const c = document.createElementNS(svgNS, 'circle');
+        c.setAttribute('cx', x(i)); c.setAttribute('cy', y(ys[i])); c.setAttribute('r', n > 120 ? 3 : 4.5);
+        c.setAttribute('class', 'pt ' + r.kinds[i]); pts.appendChild(c);
+      }
+    }
+    // crosshair + hover
+    const ch = line(g('ch'), 0, m.t, 0, m.t + ih, 'crosshair'); ch.style.display = 'none'; this.ch = ch;
+    // stone
+    const sg = g('stone-g');
+    const stone = document.createElementNS(svgNS, 'circle');
+    stone.setAttribute('r', 7); stone.setAttribute('class', 'stone'); sg.appendChild(stone);
+    this.stoneG = sg;
+    this.updateStone();
+    svg.setAttribute('aria-label', `Hailstone sequence of ${fmtShort(r.start)}: ${r.steps} steps, highest value ${fmtShort(r.peak)}`);
+    // hover
+    const onMove = (ev) => {
+      const rect = svg.getBoundingClientRect();
+      const px = (ev.clientX - rect.left) / rect.width * W;
+      let i = Math.round((px - m.l) / iw * (n - 1)); i = Math.max(0, Math.min(n - 1, i));
+      if (i > this.progress) i = Math.min(this.progress, n - 1);
+      ch.setAttribute('x1', x(i)); ch.setAttribute('x2', x(i)); ch.style.display = '';
+      const kind = r.kinds[i];
+      const how = kind === 'climb' ? `odd, so ${r.rule.a}×${fmtShort(r.seq[i - 1])}${r.rule.b < 0n ? '−' : '+'}${r.rule.b < 0n ? -r.rule.b : r.rule.b}` : kind === 'drop' ? `even, so ${fmtShort(r.seq[i - 1])}÷2` : 'start';
+      this.tip.textContent = `step ${i}: ${fmtShort(r.seq[i])} (${how})`;
+      this.tip.style.left = (x(i) / W * rect.width) + 'px';
+      this.tip.style.top = (y(ys[i]) / H * rect.height) + 'px';
+      this.tip.style.display = 'block';
+    };
+    svg.addEventListener('mousemove', onMove);
+    svg.addEventListener('mouseleave', () => { ch.style.display = 'none'; this.tip.style.display = 'none'; });
+  }
+  updateStone() {
+    if (!this.result || !this.stoneG) return;
+    const n = this.result.seq.length;
+    const k = Math.min(this.progress, n - 1);
+    this.stoneG.style.transform = `translate(${this.xf(k).toFixed(1)}px, ${this.yf(this.ys[k]).toFixed(1)}px)`;
+    // clip path to progress
+    if (this.progress < n - 1) {
+      const d = this.ys.slice(0, k + 1).map((v, i) => (i ? 'L' : 'M') + this.xf(i).toFixed(1) + ' ' + this.yf(v).toFixed(1)).join('');
+      this.path.setAttribute('d', d);
+      this.svg.querySelectorAll('.pt').forEach((c, i) => c.style.display = (i + 1) <= k ? '' : 'none');
+    } else {
+      this.path.setAttribute('d', this.ys.map((v, i) => (i ? 'L' : 'M') + this.xf(i).toFixed(1) + ' ' + this.yf(v).toFixed(1)).join(''));
+      this.svg.querySelectorAll('.pt').forEach(c => c.style.display = '');
+    }
+  }
+}
+function niceTicks(lo, hi, count) {
+  if (hi <= lo) return [lo];
+  const raw = (hi - lo) / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6);
+  return out;
+}
+function compactNum(v) {
+  if (v >= 1e15) return v.toExponential(1).replace('+', '');
+  if (v >= 1e12) return (v / 1e12).toPrecision(3).replace(/\.?0+$/, '') + 'T';
+  if (v >= 1e9) return (v / 1e9).toPrecision(3).replace(/\.?0+$/, '') + 'B';
+  if (v >= 1e6) return (v / 1e6).toPrecision(3).replace(/\.?0+$/, '') + 'M';
+  if (v >= 1e4) return (v / 1e3).toPrecision(3).replace(/\.?0+$/, '') + 'k';
+  return v.toLocaleString('en-US');
+}
+
+/* ---------- sequence list ---------- */
+function renderSeq(ol, r, moreEl) {
+  ol.innerHTML = '';
+  const n = r.seq.length, CAP = 1500;
+  const frag = document.createDocumentFragment();
+  const shown = Math.min(n, CAP);
+  for (let i = 0; i < shown; i++) {
+    const li = document.createElement('li');
+    let cls = r.kinds[i];
+    if (i === n - 1 && r.status === 'landed') cls += ' end';
+    li.className = cls;
+    const s = r.seq[i].toString();
+    li.textContent = s.length > 60 ? s.slice(0, 28) + '…' + s.slice(-28) + ` (${s.length} digits)` : fmt(r.seq[i]);
+    li.setAttribute('data-i', i);
+    frag.appendChild(li);
+  }
+  ol.appendChild(frag);
+  if (moreEl) moreEl.textContent = n > CAP ? `Showing the first ${CAP.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} numbers. "Copy the sequence" copies all of them.` : '';
+}
+function revealSeq(ol, k) {
+  ol.querySelectorAll('li').forEach((li, i) => li.classList.toggle('hidden', i > k));
+  const cur = ol.querySelector(`li[data-i="${k}"]`);
+  if (cur) {
+    const top = cur.offsetTop - ol.offsetTop, bottom = top + cur.offsetHeight;
+    if (top < ol.scrollTop) ol.scrollTop = top - 8;
+    else if (bottom > ol.scrollTop + ol.clientHeight) ol.scrollTop = bottom - ol.clientHeight + 8;
+  }
+}
+
+/* ---------- animation helper ---------- */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function speedToMs(val) { return Math.round(900 * Math.pow(0.03, (val - 1) / 99)); } // 900ms → ~27ms
+
+/* ========== DROP A NUMBER ========== */
+const nInput = document.getElementById('n-input');
+const nError = document.getElementById('n-error');
+const mainChart = new Chart(document.getElementById('main-chart'), { height: 320 });
+const seqEl = document.getElementById('seq');
+const seqMore = document.getElementById('seq-more');
+const narration = document.getElementById('narration');
+const pauseBtn = document.getElementById('pause-btn');
+const skipBtn = document.getElementById('skip-btn');
+const speedEl = document.getElementById('speed');
+const toast = document.getElementById('toast');
+let current = null;
+let anim = { timer: null, k: 0, paused: false, running: false };
+
+function showStats(r) {
+  document.getElementById('s-steps').textContent = r.steps.toLocaleString('en-US');
+  document.getElementById('s-peak').textContent = fmtShort(r.peak);
+  document.getElementById('s-peak-sub').textContent = r.peak.toString().length > 15 ? `${r.peak.toString().length} digits` : 'the biggest number it visits';
+  document.getElementById('s-climbs').textContent = r.climbs.toLocaleString('en-US');
+  document.getElementById('s-drops').textContent = r.drops.toLocaleString('en-US');
+}
+function stopAnim() {
+  if (anim.timer) clearTimeout(anim.timer);
+  anim = { timer: null, k: 0, paused: false, running: false };
+  pauseBtn.disabled = true; pauseBtn.textContent = 'Pause'; skipBtn.disabled = true;
+}
+function narrate(r, k) {
+  if (k === 0) { narration.innerHTML = `Starting at <b>${fmt(r.seq[0])}</b>.`; return; }
+  const prev = r.seq[k - 1], cur = r.seq[k], kind = r.kinds[k];
+  const a = r.rule.a, b = r.rule.b;
+  const bStr = b < 0n ? `− ${-b}` : `+ ${b}`;
+  if (kind === 'climb') narration.innerHTML = `<b>${fmtShort(prev)}</b> is odd, so <b class="climb">${a} × ${fmtShort(prev)} ${bStr} = ${fmtShort(cur)}</b>.`;
+  else narration.innerHTML = `<b>${fmtShort(prev)}</b> is even, so <b class="drop">${fmtShort(prev)} ÷ 2 = ${fmtShort(cur)}</b>.`;
+  if (k === r.seq.length - 1 && r.status === 'landed') narration.innerHTML += ` <b class="landed">Landed on 1 after ${r.steps.toLocaleString('en-US')} steps.</b>`;
+}
+function dropNumber(text, { animate = false } = {}) {
+  stopAnim();
+  const p = parseStart(text);
+  if (p.error) { nError.textContent = p.error; return; }
+  nError.textContent = '';
+  const r = hailstone(p.value);
+  current = r;
+  nInput.value = text.toString().replace(/\s/g, '');
+  showStats(r);
+  mainChart.setResult(r);
+  renderSeq(seqEl, r, seqMore);
+  if (r.status === 'capped') narration.innerHTML = `<b>Still flying after ${r.steps.toLocaleString('en-US')} steps.</b> This page stops there, but you could keep going by hand.`;
+  else if (animate && !reducedMotion) startAnim(r);
+  else if (animate) { narrate(r, r.steps); }
+  else narration.innerHTML = r.steps === 0 ? `<b>1</b> is already on the ground.` : `<b>${fmtShort(r.start)}</b> lands on 1 after <b class="landed">${r.steps.toLocaleString('en-US')} steps</b>, climbing as high as <b>${fmtShort(r.peak)}</b>.`;
+  try { history.replaceState(null, '', '#n-' + (text.toString().replace(/\s/g, '').length <= 60 ? text.toString().replace(/\s/g, '') : '')); } catch (e) {}
+}
+function animTick() {
+  const r = current;
+  if (!r || anim.paused || !anim.running) return;
+  anim.k++;
+  if (anim.k > r.steps) { stopAnim(); mainChart.setProgress(Infinity); return; }
+  mainChart.setProgress(anim.k); revealSeq(seqEl, anim.k); narrate(r, anim.k);
+  if (anim.k === r.steps) { stopAnim(); return; }
+  anim.timer = setTimeout(animTick, speedToMs(Number(speedEl.value)));
+}
+function startAnim(r) {
+  anim = { timer: null, k: 0, paused: false, running: true };
+  pauseBtn.disabled = false; pauseBtn.textContent = 'Pause'; skipBtn.disabled = false;
+  mainChart.setProgress(0); revealSeq(seqEl, 0); narrate(r, 0);
+  anim.timer = setTimeout(animTick, speedToMs(Number(speedEl.value)));
+}
+pauseBtn.addEventListener('click', () => {
+  if (!anim.running) return;
+  anim.paused = !anim.paused;
+  pauseBtn.textContent = anim.paused ? 'Resume' : 'Pause';
+  clearTimeout(anim.timer);
+  if (!anim.paused) anim.timer = setTimeout(animTick, speedToMs(Number(speedEl.value)));
+});
+skipBtn.addEventListener('click', () => {
+  if (!anim.running || !current) return;
+  stopAnim();
+  mainChart.setProgress(Infinity); revealSeq(seqEl, Infinity); narrate(current, current.steps);
+});
+document.getElementById('drop-form').addEventListener('submit', e => { e.preventDefault(); dropNumber(nInput.value); });
+document.getElementById('watch-btn').addEventListener('click', () => dropNumber(nInput.value, { animate: true }));
+document.getElementById('random-btn').addEventListener('click', () => {
+  const digits = 1 + Math.floor(Math.random() * 6);
+  let s = String(1 + Math.floor(Math.random() * 9));
+  for (let i = 1; i < digits; i++) s += Math.floor(Math.random() * 10);
+  dropNumber(s, { animate: true });
+});
+document.querySelectorAll('#drop .chip').forEach(c => c.addEventListener('click', () => dropNumber(c.dataset.n, { animate: true })));
+document.querySelectorAll('#drop .seg button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#drop .seg button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  b.setAttribute('aria-pressed', 'true');
+  const k = anim.running ? anim.k : Infinity;
+  mainChart.setScale(b.dataset.scale); mainChart.setProgress(k);
+}));
+function flash(msg) { toast.textContent = msg; setTimeout(() => { if (toast.textContent === msg) toast.textContent = ''; }, 2000); }
+document.getElementById('copy-seq').addEventListener('click', () => {
+  if (!current) return;
+  const txt = current.seq.map(v => v.toString()).join(', ');
+  navigator.clipboard.writeText(txt).then(() => flash('Copied'), () => flash('Copy blocked here; select the list instead.'));
+});
+document.getElementById('copy-link').addEventListener('click', () => {
+  if (!current) return;
+  const s = nInput.value.replace(/\s/g, '');
+  const url = location.origin + location.pathname + '#n-' + s;
+  navigator.clipboard.writeText(url).then(() => flash('Link copied'), () => flash('Copy blocked here; copy the address bar instead.'));
+});
+
+/* ========== RACE ========== */
+const raceCharts = {
+  a: new Chart(document.querySelector('#racer-a [data-role=chart]'), { height: 170, compact: true }),
+  b: new Chart(document.querySelector('#racer-b [data-role=chart]'), { height: 170, compact: true }),
+};
+let race = null;
+function resetRace() {
+  if (race && race.timer) clearTimeout(race.timer);
+  race = null;
+  ['a', 'b'].forEach(id => {
+    const el = document.getElementById('racer-' + id);
+    el.classList.remove('winner');
+    const now = el.querySelector('.now'); now.textContent = 'Pick a number for lane ' + (id === 'a' ? 1 : 2); now.classList.add('empty');
+    el.querySelector('[data-role=status]').textContent = '';
+    raceCharts[id].setResult(null);
+  });
+  document.getElementById('race-go').disabled = false; document.getElementById('race-skip').disabled = true;
+}
+document.getElementById('race-reset').addEventListener('click', resetRace);
+document.getElementById('race-skip').addEventListener('click', () => { if (!race || !race.advance) return; clearTimeout(race.timer); while (!race.advance()) {} });
+document.getElementById('race-form').addEventListener('submit', e => {
+  e.preventDefault();
+  resetRace();
+  const err = document.getElementById('race-error');
+  const pa = parseStart(document.getElementById('race-a').value), pb = parseStart(document.getElementById('race-b').value);
+  if (pa.error || pb.error) { err.textContent = (!document.getElementById('race-a').value.trim() || !document.getElementById('race-b').value.trim()) ? 'Pick a number for both lanes first.' : (pa.error || pb.error); return; }
+  err.textContent = '';
+  const ra = hailstone(pa.value, undefined, { maxSteps: 20000 }), rb = hailstone(pb.value, undefined, { maxSteps: 20000 });
+  const crit = document.getElementById('race-crit').value;
+  race = { a: ra, b: rb, k: 0, timer: null, done: { a: false, b: false }, winner: null, crit };
+  raceCharts.a.setResult(ra); raceCharts.b.setResult(rb);
+  document.getElementById('race-go').disabled = true; document.getElementById('race-skip').disabled = false;
+  const total = Math.max(ra.steps, rb.steps);
+  const ms = reducedMotion ? 0 : Math.max(12, Math.min(250, 6000 / Math.max(1, total)));
+  const finishText = r => `${r.steps.toLocaleString('en-US')} steps, highest ${fmtShort(r.peak)}, ${r.climbs} climbs, ${r.drops} drops`;
+  const setStatus = (id, html) => { document.querySelector('#racer-' + id + ' [data-role=status]').innerHTML = html; };
+  const judge = () => {
+    // called once both have landed (or at once for "first", handled live)
+    const score = r => {
+      switch (crit) {
+        case 'longest': return { v: BigInt(r.steps), label: `${r.steps.toLocaleString('en-US')} steps` };
+        case 'peak': return { v: r.peak, label: `highest altitude ${fmtShort(r.peak)}` };
+        case 'climbs': return { v: BigInt(r.climbs), label: `${r.climbs} climbs` };
+        case 'drops': return { v: BigInt(r.drops), label: `${r.drops} drops` };
+        case 'droprun': return { v: BigInt(r.maxDropRun), label: `${r.maxDropRun} drops in a row` };
+        case 'leap': { const ratio = Number(r.peak * 1000n / r.start) / 1000; return { v: r.peak * 1000000n / r.start, label: `climbed to ${ratio.toLocaleString('en-US', { maximumFractionDigits: 1 })}× its start` }; }
+      }
+    };
+    const sa = score(ra), sb = score(rb);
+    const tie = sa.v === sb.v;
+    ['a', 'b'].forEach(id => {
+      const r = race[id], sc = id === 'a' ? sa : sb, el = document.getElementById('racer-' + id);
+      const wins = tie || (id === 'a' ? sa.v > sb.v : sb.v > sa.v);
+      if (wins) el.classList.add('winner');
+      setStatus(id, (wins ? `<span class="badge">${tie ? 'Tie' : 'Wins'}</span> ` : '') + sc.label + '. ' + finishText(r));
+    });
+  };
+  const advance = () => {
+    if (!race) return true;
+    const landedNow = [];
+    ['a', 'b'].forEach(id => {
+      const r = race[id], el = document.getElementById('racer-' + id);
+      const k = Math.min(race.k, r.steps);
+      const now = el.querySelector('.now'); now.textContent = fmtShort(r.seq[k]); now.classList.remove('empty');
+      raceCharts[id].setProgress(k);
+      if (k >= r.steps && !race.done[id]) { race.done[id] = true; landedNow.push(id); }
+      else if (!race.done[id]) setStatus(id, `step ${k.toLocaleString('en-US')}`);
+    });
+    if (landedNow.length) {
+      if (crit === 'first') {
+        if (!race.winner) {
+          const tie = landedNow.length === 2;
+          landedNow.forEach(id => { document.getElementById('racer-' + id).classList.add('winner'); setStatus(id, `<span class="badge">${tie ? 'Tie' : 'Landed first'}</span> ${finishText(race[id])}`); });
+          race.winner = landedNow[0];
+        } else landedNow.forEach(id => setStatus(id, 'Landed after ' + finishText(race[id])));
+      } else landedNow.forEach(id => setStatus(id, 'Landed. ' + finishText(race[id])));
+    }
+    if (race.k >= total) {
+      if (crit !== 'first') judge();
+      document.getElementById('race-go').disabled = false; document.getElementById('race-skip').disabled = true; return true;
+    }
+    race.k++;
+    return false;
+  };
+  race.advance = advance;
+  const loop = () => {
+    if (ms === 0) { while (!advance()) {} return; }
+    if (!advance()) race.timer = setTimeout(loop, ms);
+  };
+  loop();
+});
+
+/* ========== RECORDS ========== */
+const workerSrc = `
+onmessage = (e) => {
+  const N = e.data.N;
+  let bestSteps = -1, bestPeak = 0;
+  const stepRec = [], peakRec = [];
+  let t = Date.now();
+  for (let n = 1; n <= N; n++) {
+    let x = n, steps = 0, peak = n;
+    while (x !== 1) {
+      if (x % 2 === 0) x = x / 2; else x = 3 * x + 1;
+      steps++; if (x > peak) peak = x;
+    }
+    if (steps > bestSteps) { bestSteps = steps; stepRec.push([n, steps, peak]); }
+    if (peak > bestPeak) { bestPeak = peak; peakRec.push([n, peak, steps]); }
+    if ((n & 32767) === 0) { const now = Date.now(); if (now - t > 80) { t = now; postMessage({ progress: n / N }); } }
+  }
+  postMessage({ done: true, stepRec, peakRec });
+};`;
+let recWorker = null;
+const recBar = document.getElementById('rec-bar'), recStatus = document.getElementById('rec-status');
+function stopScan(msg) {
+  if (recWorker) { recWorker.terminate(); recWorker = null; }
+  document.getElementById('rec-go').disabled = false; document.getElementById('rec-stop').disabled = true;
+  if (msg) recStatus.textContent = msg;
+}
+document.getElementById('rec-stop').addEventListener('click', () => stopScan('Scan stopped.'));
+document.getElementById('rec-form').addEventListener('submit', e => {
+  e.preventDefault();
+  stopScan();
+  const N = Number(document.getElementById('rec-n').value);
+  const t0 = performance.now();
+  recBar.style.width = '0%';
+  recStatus.textContent = `Scanning 1 to ${N.toLocaleString('en-US')}…`;
+  document.getElementById('rec-go').disabled = true; document.getElementById('rec-stop').disabled = false;
+  const blob = new Blob([workerSrc], { type: 'application/javascript' });
+  recWorker = new Worker(URL.createObjectURL(blob));
+  recWorker.onmessage = ev => {
+    const d = ev.data;
+    if (d.progress !== undefined) { recBar.style.width = (d.progress * 100).toFixed(1) + '%'; return; }
+    if (d.done) {
+      recBar.style.width = '100%';
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      const top = d.stepRec[d.stepRec.length - 1], hi = d.peakRec[d.peakRec.length - 1];
+      recStatus.innerHTML = `Scanned ${N.toLocaleString('en-US')} numbers in ${secs} s. Longest flight: <b>${top[0].toLocaleString('en-US')}</b> with ${top[1].toLocaleString('en-US')} steps. Highest climb: <b>${hi[0].toLocaleString('en-US')}</b>, which reaches ${hi[1].toLocaleString('en-US')}.`;
+      fillTable(document.querySelector('#rec-steps tbody'), d.stepRec.slice().reverse());
+      fillTable(document.querySelector('#rec-peaks tbody'), d.peakRec.slice().reverse());
+      stopScan();
+    }
+  };
+  recWorker.postMessage({ N });
+});
+function fillTable(tbody, rows) {
+  tbody.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  rows.forEach(([n, a, b]) => {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td'); td1.className = 'num';
+    const btn = document.createElement('button'); btn.className = 'link'; btn.type = 'button'; btn.textContent = n.toLocaleString('en-US');
+    btn.addEventListener('click', () => { dropNumber(String(n), { animate: true }); document.getElementById('drop').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' }); });
+    td1.appendChild(btn);
+    const td2 = document.createElement('td'); td2.className = 'num'; td2.textContent = a.toLocaleString('en-US');
+    const td3 = document.createElement('td'); td3.className = 'num'; td3.textContent = b.toLocaleString('en-US');
+    tr.append(td1, td2, td3); frag.appendChild(tr);
+  });
+  tbody.appendChild(frag);
+}
+
+/* ========== CHANGE THE RULE ========== */
+const ruleChart = new Chart(document.getElementById('rule-chart'), { height: 260, auto: true });
+const ruleA = document.getElementById('rule-a'), ruleB = document.getElementById('rule-b');
+document.querySelectorAll('#rule .chip').forEach(c => c.addEventListener('click', () => {
+  const [a, b] = c.dataset.rule.split(',');
+  ruleA.value = a; ruleB.value = b;
+  runRule();
+}));
+document.getElementById('rule-form').addEventListener('submit', e => { e.preventDefault(); runRule(); });
+ruleA.addEventListener('change', runRule); ruleB.addEventListener('change', runRule);
+function runRule() {
+  const err = document.getElementById('rule-error'), verdict = document.getElementById('rule-verdict');
+  const p = parseStart(document.getElementById('rule-n').value);
+  if (p.error) { err.textContent = p.error; return; }
+  err.textContent = '';
+  const a = BigInt(ruleA.value), b = BigInt(ruleB.value);
+  const r = hailstone(p.value, { a, b }, { detectLoop: true, maxSteps: 5000 });
+  document.getElementById('rule-output').hidden = false;
+  ruleChart.setResult(r);
+  renderSeq(document.getElementById('rule-seq'), r, null);
+  const ruleName = `${a}n${b < 0n ? '−' : '+'}${b < 0n ? -b : b}`;
+  verdict.className = 'verdict ' + r.status;
+  if (r.status === 'landed') verdict.innerHTML = `Under <b>${ruleName}</b>, ${fmtShort(r.start)} lands on 1 after <b>${r.steps.toLocaleString('en-US')} steps</b>, climbing as high as ${fmtShort(r.peak)}.`;
+  else if (r.status === 'loop') {
+    const loop = r.seq.slice(r.loopStart, r.seq.length - 1).map(fmtShort).join(' → ');
+    const len = r.seq.length - 1 - r.loopStart;
+    verdict.innerHTML = r.loopStart === 0
+      ? `Under <b>${ruleName}</b>, ${fmtShort(r.start)} never reaches 1. It is part of a loop of ${len} numbers that repeats forever: <b>${loop} → …</b>`
+      : `Under <b>${ruleName}</b>, ${fmtShort(r.start)} never reaches 1. After ${r.loopStart.toLocaleString('en-US')} steps it gets trapped in a loop of ${len} numbers: <b>${loop} → …</b>`;
+  } else if (r.status === 'capped') {
+    verdict.innerHTML = `Under <b>${ruleName}</b>, ${fmtShort(r.start)} is <b>still flying after ${r.steps.toLocaleString('en-US')} steps</b>, and the number now has ${r.seq[r.seq.length - 1].toString().length} digits. Nobody knows whether it ever comes down.`;
+  } else if (r.status === 'zero') {
+    verdict.innerHTML = `Under <b>${ruleName}</b>, ${fmtShort(r.start)} hits ${fmtShort(r.seq[r.seq.length - 1])} after ${r.steps} steps, and the rule does not say what to do with that.`;
+  }
+}
+
+/* ========== nav highlighting & deep links ========== */
+const navLinks = [...document.querySelectorAll('.topnav a')];
+const sections = navLinks.map(a => document.querySelector(a.getAttribute('href')));
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => { if (en.isIntersecting) navLinks.forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + en.target.id ? 'true' : 'false')); });
+}, { rootMargin: '-40% 0px -55% 0px' });
+sections.forEach(s => io.observe(s));
+
+function handleHash() {
+  const h = location.hash.slice(1);
+  const m = h.match(/^n-([0-9^e]+)$/i);
+  const q = new URLSearchParams(location.search).get('n');
+  const start = (m && m[1]) || q;
+  if (start) { dropNumber(start, { animate: true }); return true; }
+  return false;
+}
+window.addEventListener('hashchange', () => { if (/^#n-/.test(location.hash)) handleHash(); });
+if (!handleHash()) dropNumber('27', { animate: true });
+runRule();
+})();
+</script>
+</body>
+</html>
